@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FR3C 具身操作与实时控制演示</title>
+  <meta name="description" id="meta-description" content="FR3C 真机零干预四段操作与单腕 π0.5 真 VJP RTC 实时伺服闭环研究演示。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles/site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-nav" id="site-nav">
+    <div class="nav-inner">
+      <a class="nav-brand" href="#top" aria-label="Home">
+        <span class="nav-brand-primary" id="nav-brand">FR3C Embodied</span>
+        <span class="nav-brand-sub" id="nav-brand-sub"></span>
+      </a>
+
+      <div class="nav-right">
+        <nav class="nav-links" id="nav-links" aria-label="Primary navigation">
+          <a class="nav-link is-active" href="#top" data-section="top" id="nav-overview">概览</a>
+          <a class="nav-link" href="#demos" data-section="demos" id="nav-demos">演示画廊</a>
+          <a class="nav-link" href="#tracks" data-section="tracks" id="nav-tracks">双路线解析</a>
+          <a class="nav-link" href="#results" data-section="results" id="nav-results">定量实测</a>
+          <a class="nav-link" href="#archive" data-section="archive" id="nav-archive">录像归档</a>
+        </nav>
+
+        <div class="segmented segmented--nav" id="lang-switch" role="group" aria-label="Language switch">
+          <button type="button" class="segmented-btn is-active" data-lang="zh" aria-pressed="true">中文</button>
+          <button type="button" class="segmented-btn" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section id="top" class="hero">
+      <div class="hero-copy">
+        <h1 class="hero-title" id="hero-title"></h1>
+        <p class="hero-lead" id="hero-lead"></p>
+        <div class="hero-actions">
+          <a class="btn-primary" id="hero-cta" href="#demos"></a>
+        </div>
+      </div>
+
+      <div class="hero-stage-shell">
+        <div class="hero-stage">
+          <div class="hero-mosaic" id="hero-mosaic"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="metrics-band" aria-label="Key measured results">
+      <div class="container">
+        <div class="metrics-grid" id="metrics-grid"></div>
+      </div>
+    </section>
+
+    <section id="demos" class="section section--alt">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title" id="demos-title"></h2>
+          <p class="section-lead" id="demos-lead"></p>
+          <div class="segmented" id="demo-filters" role="tablist" aria-label="Demo category filter"></div>
+        </div>
+
+        <div class="demo-grid" id="demo-grid"></div>
+      </div>
+    </section>
+
+    <section id="tracks" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title" id="tracks-title"></h2>
+          <p class="section-lead" id="tracks-lead"></p>
+          <div class="segmented" id="track-tabs" role="tablist" aria-label="Engineering track switcher"></div>
+        </div>
+
+        <div class="track-intro" id="track-intro"></div>
+
+        <div class="track-workspace">
+          <div class="arch-stage" id="arch-stage">
+            <div class="arch-canvas" id="arch-canvas"></div>
+            <div class="arch-caption" id="arch-caption"></div>
+          </div>
+
+          <div class="step-list" id="step-list" role="tablist" aria-orientation="vertical" aria-label="Pipeline stages"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="results" class="section section--alt">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title" id="results-title"></h2>
+          <p class="section-lead" id="results-lead"></p>
+          <div class="segmented" id="result-tabs" role="tablist" aria-label="Benchmark table selector"></div>
+        </div>
+
+        <div class="table-wrap" id="result-table-wrap"></div>
+        <p class="table-footnote" id="result-footnote"></p>
+      </div>
+    </section>
+
+    <section id="archive" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title" id="archive-title"></h2>
+          <p class="section-lead" id="archive-lead"></p>
+        </div>
+
+        <div class="table-wrap" id="archive-table-wrap"></div>
+        <p class="table-footnote" id="archive-note"></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p class="footer-summary" id="footer-summary"></p>
+      <a class="footer-top" id="footer-top" href="#top"></a>
+    </div>
+  </footer>
+
+  <dialog id="lightbox" class="lightbox" aria-labelledby="lightbox-title">
+    <div class="lightbox-shell">
+      <div class="lightbox-head">
+        <div class="lightbox-heading">
+          <h3 class="lightbox-title" id="lightbox-title"></h3>
+          <p class="lightbox-meta" id="lightbox-meta"></p>
+        </div>
+        <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3.5 3.5L12.5 12.5M12.5 3.5L3.5 12.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="lightbox-stage" id="lightbox-stage"></div>
+
+      <div class="lightbox-controls">
+        <div class="lightbox-speed-row">
+          <span class="lightbox-control-label" id="lightbox-speed-label"></span>
+          <div class="segmented segmented--compact" id="lightbox-speeds" role="group" aria-label="Playback speed">
+            <button type="button" class="segmented-btn is-active" data-rate="1" aria-pressed="true">1×</button>
+            <button type="button" class="segmented-btn" data-rate="2" aria-pressed="false">2×</button>
+            <button type="button" class="segmented-btn" data-rate="4" aria-pressed="false">4×</button>
+          </div>
+          <span class="lightbox-playback-note" id="lightbox-playback-note"></span>
+        </div>
+
+        <div class="lightbox-chapters-block" id="lightbox-chapters-block">
+          <span class="lightbox-control-label" id="lightbox-chapters-label"></span>
+          <div class="lightbox-chapters" id="lightbox-chapters"></div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
