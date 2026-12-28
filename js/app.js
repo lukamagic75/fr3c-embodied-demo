@@ -223,7 +223,9 @@ function buildPosterTrigger(demo, mediaWrap) {
 
 function renderDemos() {
   const dict = getDict();
-  const demos = Array.isArray(SITE_DATA?.demos) ? SITE_DATA.demos : [];
+  const demos = Array.isArray(SITE_DATA?.demos)
+    ? SITE_DATA.demos.filter((d) => !d.hidden)
+    : [];
   const chaptersBtnLabel = dict.demo?.chaptersBtn || (state.lang === 'zh' ? '放大 / 章节' : 'Expand / Chapters');
 
   state.playingId = null;

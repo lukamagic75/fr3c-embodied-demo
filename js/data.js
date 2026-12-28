@@ -52,6 +52,7 @@ export const SITE_DATA = {
     },
     {
       id: "pi05-sim",
+      hidden: true,
       accent: "cobalt",
       modelLabel: { zh: "π0.5 + RTC · 仿真外部视角", en: "π0.5 + RTC · Sim View" },
       title: { zh: "单腕 π0.5 加 RTC 闭环搬运", en: "Single-Wrist π0.5 with RTC" },
@@ -66,6 +67,7 @@ export const SITE_DATA = {
     },
     {
       id: "pi05-wrist",
+      hidden: true,
       accent: "cobalt",
       modelLabel: { zh: "π0.5 + RTC · 仿真腕部视角", en: "π0.5 + RTC · Wrist Sim" },
       title: { zh: "同步腕部相机与原始观测视角", en: "Wrist Camera & Policy Input View" },
