@@ -1,5 +1,5 @@
-import { I18N } from './i18n.js';
-import { SITE_DATA } from './data.js';
+import { I18N } from './i18n.js?v=p1-rtc-1';
+import { SITE_DATA } from './data.js?v=p1-rtc-1';
 
 const STORAGE_LANG_KEY = 'fr3c_demo_lang';
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -167,31 +167,95 @@ function renderChrome() {
   dom.footerTop.textContent = footer.backTop || (state.lang === 'zh' ? '回到顶部 ↑' : 'Back to top ↑');
 }
 
-function stopInlineVideos(exceptId = null) {
-  for (const video of dom.demoGrid.querySelectorAll('video')) {
-    if (exceptId && video.dataset.demoId === exceptId) continue;
-    video.pause();
-  }
+// Keep one media element across the grid and the dialog, including native play controls.
+/** @type {Map<string, {time: number, rate: number}>} */
+const bookmarks = new Map();
+/** @type {HTMLVideoElement|null} */
+let currentVideo = null;
+let returnToCard = false;
+
+/** @param {HTMLVideoElement} video @returns {void} */
+function startPlayback(video) {
+  video.play().catch((error) => {
+    // Browser autoplay restrictions still leave the native play control available.
+    if (error.name !== 'AbortError' && error.name !== 'NotAllowedError') {
+      video.setAttribute('aria-invalid', 'true');
+    }
+  });
 }
 
-function activateInlinePlayer(demo, mediaWrap) {
-  stopInlineVideos(demo.id);
-  state.playingId = demo.id;
+/** @param {string} id @returns {HTMLElement|null} */
+function cardFor(id) {
+  return document.getElementById('demo-' + id);
+}
 
+/** @returns {void} */
+function clearInline() {
+  const card = cardFor(state.playingId);
+  if (!card) return;
+  card.querySelector('.poster-trigger').hidden = false;
+  card.querySelector('.inline-speeds').hidden = true;
+  card.querySelector('.demo-summary').hidden = false;
+  card.classList.remove('is-playing');
+}
+
+/** @param {object} demo @returns {HTMLVideoElement} */
+function playerFor(demo) {
+  if (currentVideo && currentVideo.dataset.demoId === demo.id) return currentVideo;
+  if (currentVideo) {
+    const old = currentVideo;
+    old.pause();
+    bookmarks.set(old.dataset.demoId, {
+      time: old.ended ? 0 : old.currentTime,
+      rate: old.playbackRate,
+    });
+    clearInline();
+    old.remove();
+    old.removeAttribute('src');
+    old.load();
+  }
   const video = document.createElement('video');
-  video.className = 'demo-video';
+  const mark = bookmarks.get(demo.id);
+  state.playingId = demo.id;
+  state.playbackRate = mark?.rate ?? 1;
   video.dataset.demoId = demo.id;
-  video.src = demo.video;
   video.poster = demo.poster;
   video.controls = true;
-  video.autoplay = true;
   video.playsInline = true;
-  video.preload = 'auto';
-
-  mediaWrap.replaceChildren(video);
-  video.play().catch(() => {});
+  video.defaultPlaybackRate = state.playbackRate;
+  video.playbackRate = state.playbackRate;
+  video.src = demo.video;
+  if (mark?.time) video.currentTime = mark.time;
+  video.addEventListener('ratechange', () => {
+    if (video !== currentVideo) return;
+    state.playbackRate = video.playbackRate;
+    updateSpeedButtons();
+  });
+  video.addEventListener('timeupdate', () => {
+    if (state.lightboxItem?.id === demo.id) highlightChapter(demo, video.currentTime);
+  });
+  currentVideo = video;
+  return video;
 }
 
+/** @param {object} demo @param {HTMLElement} mediaWrap @returns {void} */
+function activateInlinePlayer(demo, mediaWrap) {
+  const card = cardFor(demo.id);
+  const video = playerFor(demo);
+  video.removeAttribute('id');
+  video.className = 'demo-video';
+  video.setAttribute('aria-label', pick(demo.modelLabel));
+  mediaWrap.querySelector('.poster-trigger').hidden = true;
+  mediaWrap.appendChild(video);
+  video.focus({ preventScroll: true });
+  card.classList.add('is-playing');
+  card.querySelector('.inline-speeds').hidden = false;
+  card.querySelector('.demo-summary').hidden = true;
+  updateSpeedButtons();
+  startPlayback(video);
+}
+
+/** @param {object} demo @param {HTMLElement} mediaWrap @returns {HTMLButtonElement} */
 function buildPosterTrigger(demo, mediaWrap) {
   const dict = getDict();
   const playAria = dict.demo?.playAria || (state.lang === 'zh' ? '播放视频' : 'Play video');
@@ -199,14 +263,17 @@ function buildPosterTrigger(demo, mediaWrap) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'poster-trigger';
-  btn.setAttribute('aria-label', `${playAria}: ${pick(demo.title)}`);
+  btn.setAttribute('aria-label', playAria + ' · ' + pick(demo.modelLabel));
 
   const img = document.createElement('img');
   img.className = 'poster-img';
-  img.src = demo.poster;
   img.alt = pick(demo.title);
   img.loading = 'eager';
-  img.decoding = 'async';
+  img.decoding = 'sync';
+  img.fetchPriority = 'high';
+  img.width = 1280;
+  img.height = 720;
+  img.src = demo.poster;
 
   const playCircle = document.createElement('span');
   playCircle.className = demo.accent === 'cobalt' ? 'play-circle play-circle--cobalt' : 'play-circle';
@@ -221,63 +288,70 @@ function buildPosterTrigger(demo, mediaWrap) {
   return btn;
 }
 
+/** @returns {void} */
 function renderDemos() {
   const dict = getDict();
-  const demos = Array.isArray(SITE_DATA?.demos)
-    ? SITE_DATA.demos.filter((d) => !d.hidden)
-    : [];
-  const chaptersBtnLabel = dict.demo?.chaptersBtn || (state.lang === 'zh' ? '放大 / 章节' : 'Expand / Chapters');
-
-  state.playingId = null;
-  dom.demoGrid.replaceChildren();
-
-  for (const demo of demos) {
+  const firstRender = !dom.demoGrid.childElementCount;
+  for (const [index, demo] of SITE_DATA.demos.entries()) {
     const isCobalt = demo.accent === 'cobalt';
-    const card = document.createElement('article');
-    card.className = 'demo-card';
-    card.id = `demo-${demo.id}`;
+    if (index % 2 === 0) {
+      let heading = document.getElementById('task-' + demo.id);
+      if (firstRender) {
+        heading = document.createElement('h2');
+        heading.className = 'task-heading' + (isCobalt ? ' task-heading--cobalt' : '');
+        heading.id = 'task-' + demo.id;
+        const code = document.createElement('span');
+        code.textContent = isCobalt ? 'P1' : 'P1–P4';
+        heading.append(code, document.createElement('span'));
+        dom.demoGrid.appendChild(heading);
+      }
+      heading.lastElementChild.textContent = pick(demo.title);
+    }
+    let card = cardFor(demo.id);
+    if (firstRender) {
+      card = document.createElement('article');
+      card.id = 'demo-' + demo.id;
+      card.className = 'demo-card';
+      const mediaWrap = document.createElement('div');
+      mediaWrap.className = 'demo-media-wrap';
+      mediaWrap.appendChild(buildPosterTrigger(demo, mediaWrap));
 
-    const mediaWrap = document.createElement('div');
-    mediaWrap.className = 'demo-media-wrap';
+      const body = document.createElement('div');
+      body.className = 'demo-body';
+      const topRow = document.createElement('div');
+      topRow.className = 'demo-top-row';
+      const label = document.createElement('h3');
+      label.className = isCobalt ? 'demo-model demo-model--cobalt' : 'demo-model';
+      const expand = document.createElement('button');
+      expand.type = 'button';
+      expand.className = isCobalt ? 'demo-expand-btn demo-expand-btn--cobalt' : 'demo-expand-btn';
+      expand.setAttribute('aria-haspopup', 'dialog');
+      expand.addEventListener('click', () => openLightbox(demo));
+      topRow.append(label, expand);
 
-    // Always render static image poster initially; mount real <video> only on click.
-    mediaWrap.appendChild(buildPosterTrigger(demo, mediaWrap));
-
-    const body = document.createElement('div');
-    body.className = 'demo-body';
-
-    const topRow = document.createElement('div');
-    topRow.className = 'demo-top-row';
-
-    const modelLabel = document.createElement('span');
-    modelLabel.className = isCobalt ? 'demo-model demo-model--cobalt' : 'demo-model';
-    modelLabel.textContent = pick(demo.modelLabel);
-
-    const expandBtn = document.createElement('button');
-    expandBtn.type = 'button';
-    expandBtn.className = isCobalt ? 'demo-expand-btn demo-expand-btn--cobalt' : 'demo-expand-btn';
-    expandBtn.textContent = chaptersBtnLabel;
-    expandBtn.addEventListener('click', () => {
-      stopInlineVideos();
-      openLightbox(demo);
-    });
-
-    topRow.append(modelLabel, expandBtn);
-
-    const title = document.createElement('h2');
-    title.className = 'demo-title';
-    title.textContent = pick(demo.title);
-
-    const summary = document.createElement('p');
-    summary.className = 'demo-summary';
-    summary.textContent = pick(demo.summary);
-
-    body.append(topRow, title, summary);
-    card.append(mediaWrap, body);
-    dom.demoGrid.appendChild(card);
+      const summary = document.createElement('p');
+      summary.className = 'demo-summary';
+      const speeds = dom.lightboxSpeeds.cloneNode(true);
+      speeds.removeAttribute('id');
+      speeds.classList.add('inline-speeds');
+      speeds.hidden = true;
+      speeds.addEventListener('click', selectRate);
+      body.append(topRow, summary, speeds);
+      card.append(mediaWrap, body);
+      dom.demoGrid.appendChild(card);
+    }
+    const name = pick(demo.modelLabel);
+    card.querySelector('.demo-model').textContent = name;
+    card.querySelector('.demo-summary').textContent = pick(demo.summary);
+    const expand = card.querySelector('.demo-expand-btn');
+    expand.textContent = dict.demo.chaptersBtn;
+    expand.setAttribute('aria-label', dict.demo.chaptersBtn + ' · ' + name);
+    card.querySelector('.inline-speeds').setAttribute('aria-label', dict.player.speed);
+    card.querySelector('.poster-trigger').setAttribute('aria-label', dict.demo.playAria + ' · ' + name);
+    card.querySelector('img').alt = name + ' · ' + pick(demo.title);
+    card.querySelector('video')?.setAttribute('aria-label', name);
   }
 }
-
 function renderCompareTable() {
   const dict = getDict();
   const cDict = dict.compare || {};
@@ -314,12 +388,14 @@ function renderCompareTable() {
 
     const tr = document.createElement('tr');
     tr.className = isExpanded ? 'compare-row is-expanded' : 'compare-row';
+    tr.id = 'compare-' + row.id;
     tr.setAttribute('tabindex', '0');
     tr.setAttribute('aria-expanded', String(isExpanded));
 
     const toggleRow = () => {
       state.expandedRowId = state.expandedRowId === row.id ? null : row.id;
       renderCompareTable();
+      document.getElementById('compare-' + row.id).focus({ preventScroll: true });
     };
 
     tr.addEventListener('click', toggleRow);
@@ -402,6 +478,15 @@ function renderCompareTable() {
         makeCol(headB, row.detail.pi05Points, 'detail-col--cobalt')
       );
 
+      if (row.id === 'perception') {
+        const wrist = document.createElement('button');
+        wrist.type = 'button';
+        wrist.className = 'wrist-open';
+        wrist.setAttribute('aria-haspopup', 'dialog');
+        wrist.append(createPlayIcon(14), dict.demo.wrist);
+        wrist.addEventListener('click', () => openLightbox(SITE_DATA.wrist));
+        cols.lastElementChild.appendChild(wrist);
+      }
       panel.appendChild(cols);
       detailTd.appendChild(panel);
       detailTr.appendChild(detailTd);
@@ -418,24 +503,43 @@ function renderCompareTable() {
   dom.compareTableWrap.replaceChildren(scrollBox);
 }
 
-function updateSpeedButtons() {
-  const dict = getDict();
-  const playerDict = dict.player || {};
-  for (const btn of dom.lightboxSpeeds.querySelectorAll('.segmented-btn')) {
-    const rate = Number(btn.dataset.rate);
-    const active = rate === state.playbackRate;
-    btn.classList.toggle('is-active', active);
-    btn.setAttribute('aria-pressed', String(active));
-  }
-
-  if (state.playbackRate === 1) {
-    dom.lightboxPlaybackNote.textContent = playerDict.realTime || (state.lang === 'zh' ? '1× 原速' : '1× Real-time');
-  } else {
-    const ff = playerDict.fastForward || (state.lang === 'zh' ? '倍速播放' : 'Fast-forward');
-    dom.lightboxPlaybackNote.textContent = `${state.playbackRate}× · ${ff}`;
-  }
+/** @param {MouseEvent} event @returns {void} */
+function selectRate(event) {
+  const button = event.target.closest('button[data-rate]');
+  if (!button || !currentVideo) return;
+  state.playbackRate = Number(button.dataset.rate);
+  currentVideo.defaultPlaybackRate = state.playbackRate;
+  currentVideo.playbackRate = state.playbackRate;
+  updateSpeedButtons();
 }
 
+/** @returns {void} */
+function updateSpeedButtons() {
+  const player = getDict().player;
+  const inline = cardFor(state.playingId)?.querySelector('.inline-speeds');
+  for (const group of [inline, dom.lightboxSpeeds]) {
+    if (!group) continue;
+    group.setAttribute('aria-label', player.speed);
+    for (const btn of group.querySelectorAll('[data-rate]')) {
+      const active = Number(btn.dataset.rate) === state.playbackRate;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+  }
+  dom.lightboxPlaybackNote.textContent = state.playbackRate === 1
+    ? player.realTime : state.playbackRate + '× · ' + player.fastForward;
+}
+
+/** @param {object} item @param {number} time @returns {void} */
+function highlightChapter(item, time) {
+  const index = item.chapters.reduce((active, ch, i) => time + 0.00001 >= ch.sec ? i : active, 0);
+  dom.lightboxChapters.querySelectorAll('button').forEach((b, i) => {
+    b.classList.toggle('is-active', i === index);
+    b.setAttribute('aria-pressed', String(i === index));
+  });
+}
+
+/** @param {object} item @param {boolean} [resetRate] @returns {void} */
 function renderLightboxContent(item, resetRate = true) {
   const dict = getDict();
   const playerDict = dict.player || {};
@@ -447,88 +551,70 @@ function renderLightboxContent(item, resetRate = true) {
   dom.lightboxSpeedLabel.textContent = playerDict.speed || 'Speed';
   dom.lightboxChaptersLabel.textContent = playerDict.chapters || 'Chapters';
 
-  dom.lightboxStage.replaceChildren();
-  const videoEl = document.createElement('video');
+  const videoEl = playerFor(item);
   videoEl.id = 'lightbox-video';
   videoEl.className = 'lightbox-video';
-  videoEl.src = item.video;
-  videoEl.poster = item.poster;
-  videoEl.controls = true;
-  videoEl.autoplay = true;
-  videoEl.playsInline = true;
-  videoEl.playbackRate = state.playbackRate;
-  dom.lightboxStage.appendChild(videoEl);
-  videoEl.play().catch(() => {});
-
+  videoEl.setAttribute('aria-label', pick(item.modelLabel));
+  if (videoEl.parentElement !== dom.lightboxStage) dom.lightboxStage.appendChild(videoEl);
   updateSpeedButtons();
-
-  const chapters = Array.isArray(item.chapters) ? item.chapters : [];
   dom.lightboxChapters.replaceChildren();
-  dom.lightboxChaptersBlock.hidden = chapters.length === 0;
-
-  const chapterButtons = [];
-  chapters.forEach((chapter, idx) => {
+  for (const chapter of item.chapters) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'chapter-btn';
-    if (idx === 0) btn.classList.add('is-active');
-
-    const timeSpan = document.createElement('span');
-    timeSpan.className = 'chapter-time';
-    timeSpan.textContent = chapter.time || '00:00';
-
-    const labelSpan = document.createElement('span');
-    labelSpan.textContent = pick(chapter.label);
-
-    btn.append(timeSpan, labelSpan);
+    const time = document.createElement('span');
+    time.className = 'chapter-time';
+    time.textContent = chapter.time;
+    const label = document.createElement('span');
+    label.textContent = pick(chapter.label);
+    btn.append(time, label);
     btn.addEventListener('click', () => {
-      for (const other of chapterButtons) other.classList.remove('is-active');
-      btn.classList.add('is-active');
-      if (Number.isFinite(Number(chapter.sec))) {
-        videoEl.currentTime = Number(chapter.sec);
-        videoEl.play().catch(() => {});
-      }
+      videoEl.currentTime = chapter.sec;
+      highlightChapter(item, chapter.sec);
+      startPlayback(videoEl);
     });
-
-    chapterButtons.push(btn);
     dom.lightboxChapters.appendChild(btn);
-  });
-
-  if (chapters.length > 0) {
-    videoEl.addEventListener('timeupdate', () => {
-      const current = videoEl.currentTime;
-      let activeIdx = 0;
-      for (let i = 0; i < chapters.length; i += 1) {
-        if (current >= Number(chapters[i].sec || 0)) activeIdx = i;
-      }
-      chapterButtons.forEach((b, i) => b.classList.toggle('is-active', i === activeIdx));
-    });
   }
+  highlightChapter(item, videoEl.currentTime);
 }
 
+/** @param {object} item @returns {void} */
 function openLightbox(item) {
+  const card = cardFor(item.id);
+  returnToCard = Boolean(card?.contains(currentVideo));
   state.lightboxItem = item;
-  renderLightboxContent(item, true);
-  if (typeof dom.lightbox.showModal === 'function') {
-    if (!dom.lightbox.open) dom.lightbox.showModal();
-  } else {
-    dom.lightbox.setAttribute('open', '');
-  }
+  if (returnToCard) clearInline();
+  renderLightboxContent(item, false);
+  if (!dom.lightbox.open) dom.lightbox.showModal();
+  dom.lightbox.querySelector('.lightbox-shell').scrollTop = 0;
+  startPlayback(currentVideo);
 }
 
+/** @returns {void} */
 function closeLightbox() {
-  const video = dom.lightboxStage.querySelector('video');
-  if (video) {
-    video.pause();
+  const item = state.lightboxItem;
+  if (!item) return;
+  const video = currentVideo;
+  video.pause();
+  if (returnToCard) {
+    const card = cardFor(item.id);
+    video.removeAttribute('id');
+    video.className = 'demo-video';
+    card.querySelector('.poster-trigger').hidden = true;
+    card.querySelector('.demo-media-wrap').appendChild(video);
+    card.querySelector('.demo-summary').hidden = true;
+    card.querySelector('.inline-speeds').hidden = false;
+    card.classList.add('is-playing');
+  } else {
+    bookmarks.set(item.id, { time: video.ended ? 0 : video.currentTime, rate: video.playbackRate });
+    video.remove();
     video.removeAttribute('src');
     video.load();
+    currentVideo = null;
+    state.playingId = null;
   }
   state.lightboxItem = null;
-  if (typeof dom.lightbox.close === 'function' && dom.lightbox.open) {
-    dom.lightbox.close();
-  } else {
-    dom.lightbox.removeAttribute('open');
-  }
+  dom.lightbox.close();
 }
 
 function renderAll() {
@@ -566,16 +652,7 @@ function setupInteractions() {
     closeLightbox();
   });
 
-  dom.lightboxSpeeds.addEventListener('click', (event) => {
-    const btn = event.target.closest('button[data-rate]');
-    if (!btn) return;
-    const rate = Number(btn.dataset.rate);
-    if (!Number.isFinite(rate)) return;
-    state.playbackRate = rate;
-    const video = dom.lightboxStage.querySelector('video');
-    if (video) video.playbackRate = rate;
-    updateSpeedButtons();
-  });
+  dom.lightboxSpeeds.addEventListener('click', selectRate);
 }
 
 function init() {

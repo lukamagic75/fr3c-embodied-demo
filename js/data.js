@@ -7,17 +7,24 @@ const RUA_CHAPTERS = [
 
 const LITE_CHAPTERS = [
   { time: "00:00", sec: 0.0, label: { zh: "P1 取机至雕刻位", en: "P1 AGV to engraver" } },
-  { time: "00:30.4", sec: 30.37, label: { zh: "P2 托盘转运", en: "P2 Tray transfer" } },
-  { time: "01:04.8", sec: 64.77, label: { zh: "P3 竖直放置", en: "P3 Vertical seating" } },
+  { time: "00:30.37", sec: 911 / 30, label: { zh: "P2 托盘转运", en: "P2 Tray transfer" } },
+  { time: "01:04.77", sec: 1943 / 30, label: { zh: "P3 竖直放置", en: "P3 Vertical seating" } },
   { time: "01:25.3", sec: 85.3, label: { zh: "P4 落盘撤离", en: "P4 Final drop" } }
 ];
 
-const RTC_CHAPTERS = [
-  { time: "00:00", sec: 0.0, label: { zh: "试次 1 · 起步", en: "Trial 1 · Start" } },
-  { time: "00:07", sec: 7.0, label: { zh: "试次 1 · 抓取", en: "Trial 1 · Grasp" } },
-  { time: "00:30", sec: 30.0, label: { zh: "试次 1 · 放置", en: "Trial 1 · Release" } },
-  { time: "01:13.4", sec: 73.44, label: { zh: "试次 2 · 起步", en: "Trial 2 · Start" } },
-  { time: "02:26.9", sec: 146.88, label: { zh: "试次 3 · 起步", en: "Trial 3 · Start" } }
+// Chapter boundaries refer to each recording's own frame clock.
+const REAL_P1 = [
+  { time: "00:00", sec: 0, label: { zh: "起步", en: "Approach" } },
+  { time: "00:11.5", sec: 11.5, label: { zh: "抓取离托", en: "Grasp and lift" } },
+  { time: "00:32.8", sec: 32.8, label: { zh: "放置松爪", en: "Place and release" } },
+  { time: "00:34.1", sec: 34.1, label: { zh: "抬升撤离", en: "Retract" } }
+];
+
+const SIM_P1 = [
+  { time: "00:00", sec: 0, label: REAL_P1[0].label },
+  { time: "00:07.6", sec: 7.6, label: REAL_P1[1].label },
+  { time: "00:30.6", sec: 30.6, label: REAL_P1[2].label },
+  { time: "00:32.76", sec: 32.76, label: REAL_P1[3].label }
 ];
 
 export const SITE_DATA = {
@@ -25,11 +32,11 @@ export const SITE_DATA = {
     {
       id: "rua-full",
       accent: "teal",
-      modelLabel: { zh: "Fast-RUA · 真机实拍", en: "Fast-RUA · Real Robot" },
-      title: { zh: "四段连续装配实机演示", en: "Four-Stage Real-Robot Assembly" },
+      modelLabel: { zh: "Fast-RUA · 真机实拍", en: "Fast-RUA · Real robot" },
+      title: { zh: "四段连续装配", en: "Four-stage assembly" },
       summary: {
-        zh: "FR3C 真机连续完成无人机抓取、托盘转运、装配位放置与最终回盘。",
-        en: "Real FR3C completes P1 to P4 drone pick, tray transfer, and final assembly."
+        zh: "从 AGV 取机到传送带落盘，连续完成四段操作。",
+        en: "From AGV pickup to conveyor drop-off."
       },
       poster: "assets/images/rua-field.jpg",
       video: "assets/videos/rua_p1_p4_real.mp4",
@@ -39,11 +46,11 @@ export const SITE_DATA = {
     {
       id: "rua-lite",
       accent: "teal",
-      modelLabel: { zh: "Fast-RUA · 精简路径仿真", en: "Fast-RUA · Sim Replay" },
-      title: { zh: "精简轨迹四段运动学回放", en: "Pruned Four-Stage Trajectory Replay" },
+      modelLabel: { zh: "Fast-RUA · 仿真对照", en: "Fast-RUA · Simulation" },
+      title: { zh: "四段连续装配", en: "Four-stage assembly" },
       summary: {
-        zh: "去除冗余中转停靠后的精简四段路径，在 MuJoCo 中回放完整 P1 至 P4 轨迹。",
-        en: "Pruned P1 to P4 trajectory replay in MuJoCo with redundant stops removed."
+        zh: "在 MuJoCo 中回放精简路径，保留四段抓放。",
+        en: "Four stages on a shorter MuJoCo path."
       },
       poster: "assets/images/rua-kinematic.jpg",
       video: "assets/videos/rua_lite_p1_p4.mp4",
@@ -51,202 +58,150 @@ export const SITE_DATA = {
       chapters: LITE_CHAPTERS
     },
     {
-      id: "pi05-sim",
-      hidden: true,
+      id: "pi05-real",
       accent: "cobalt",
-      modelLabel: { zh: "π0.5 + RTC · 仿真外部视角", en: "π0.5 + RTC · Sim View" },
-      title: { zh: "单腕 π0.5 加 RTC 闭环搬运", en: "Single-Wrist π0.5 with RTC" },
+      modelLabel: { zh: "π0.5 + RTC · 真机实拍", en: "π0.5 + RTC · Real robot" },
+      title: { zh: "无人机闭环抓放", en: "Closed-loop drone transfer" },
       summary: {
-        zh: "仅用单腕部视觉输入并加入 RTC 实时控制，在 MuJoCo 中连续完成三组无人机抓放。",
-        en: "Single-wrist π0.5 with RTC completing three consecutive drone pick-and-place trials."
+        zh: "用单腕视觉从 AGV 取机，放至雕刻位。",
+        en: "Wrist-guided pick from AGV to engraver."
+      },
+      poster: "assets/images/pi05-real-demo.jpg",
+      video: "assets/videos/pi05_p1_rtc_real.mp4",
+      duration: "00:37",
+      chapters: REAL_P1
+    },
+    {
+      id: "pi05-sim",
+      accent: "cobalt",
+      modelLabel: { zh: "π0.5 + RTC · 仿真对照", en: "π0.5 + RTC · Simulation" },
+      title: { zh: "无人机闭环抓放", en: "Closed-loop drone transfer" },
+      summary: {
+        zh: "同机位回放抓取、放置和撤离。",
+        en: "One simulated pick, release and retreat."
       },
       poster: "assets/images/pi05-rtc.jpg",
       video: "assets/videos/pi05_p1_mujoco_rtc.mp4",
-      duration: "03:40",
-      chapters: RTC_CHAPTERS
-    },
-    {
-      id: "pi05-wrist",
-      hidden: true,
-      accent: "cobalt",
-      modelLabel: { zh: "π0.5 + RTC · 仿真腕部视角", en: "π0.5 + RTC · Wrist Sim" },
-      title: { zh: "同步腕部相机与原始观测视角", en: "Wrist Camera & Policy Input View" },
-      summary: {
-        zh: "与外部视角一一对应的腕部第一视角画面，右下角同步展示策略实际看到的原始 RGB。",
-        en: "Synchronized first-person wrist view paired with the raw RGB policy input inset."
-      },
-      poster: "assets/images/pi05-wrist.jpg",
-      video: "assets/videos/pi05_p1_wrist_pip.mp4",
-      duration: "03:40",
-      chapters: RTC_CHAPTERS
+      duration: "00:37",
+      chapters: SIM_P1
     }
   ],
+
+  wrist: {
+    id: "pi05-wrist",
+    modelLabel: { zh: "π0.5 + RTC · MuJoCo 仿真", en: "π0.5 + RTC · MuJoCo simulation" },
+    title: { zh: "P1 腕部视角与同步画中画", en: "P1 wrist view with synchronized inset" },
+    poster: "assets/images/pi05-wrist.jpg",
+    video: "assets/videos/pi05_p1_wrist_pip.mp4",
+    duration: "00:37",
+    chapters: SIM_P1
+  },
 
   comparison: {
     headers: [
       { zh: "对比维度", en: "Dimension" },
-      { zh: "Fast-RUA（视觉几何路线）", en: "Fast-RUA (Visual Geometry)" },
-      { zh: "π0.5 + RTC（端到端策略路线）", en: "π0.5 + RTC (End-to-End VLA)" },
+      { zh: "Fast-RUA", en: "Fast-RUA" },
+      { zh: "π0.5 + RTC", en: "π0.5 + RTC" },
       { zh: "详情", en: "Details" }
     ],
     rows: [
       {
         id: "paradigm",
-        topic: { zh: "核心模型与控制方式", en: "Model & Control Paradigm" },
-        rua: { zh: "视觉定位分割 + 显式逆解轨迹规划", en: "Visual grounding + explicit IK trajectory" },
-        pi05: { zh: "单腕 π0.5 策略 + RTC 实时流式控制", en: "Single-wrist π0.5 policy + RTC streaming" },
+        topic: { zh: "核心模型", en: "Core model" },
+        rua: { zh: "视觉定位与几何规划", en: "Visual localization and geometric planning" },
+        pi05: { zh: "单腕视觉策略，加入 RTC", en: "Single-wrist policy with RTC" },
         detail: {
           overview: {
-            zh: "两条路线共享完全相同的 FR3C 六轴机械臂、三指灵巧手与单腕部 D435i 相机，分别验证工业确定性装配与端到端视觉语言动作策略的落地能力。",
-            en: "Both tracks run on the exact same 6-DOF FR3C arm, 3-finger hand, and single wrist D435i camera, contrasting deterministic assembly against end-to-end VLA execution."
+            zh: "两套方案使用同一台 FR3C，区别在于如何从相机画面得到下一步动作。",
+            en: "Both approaches use the same FR3C. They differ in how a camera observation becomes the next movement."
           },
           ruaPoints: {
-            zh: [
-              "每段在观察位采集实时 RGB-D，结合点选定位、实例分割与竖直高度切片解算目标中心。",
-              "结合手眼标定与工具偏置求解抓取关节角，关键装配位采用 35 mm 竖直直线 MoveL 进出。"
-            ],
-            en: [
-              "Captures fresh wrist RGB-D at each observation pose, combining grounding, segmentation, and vertical height slicing.",
-              "Solves grasp joints via hand-eye calibration and uses 35 mm vertical MoveL entry/exit at tight fixtures."
-            ]
+            zh: ["在观察位识别目标，用深度计算抓取位置。", "结合工位坐标和手爪偏移量规划各段路径。"],
+            en: ["Identify the target and use depth to locate the grasp.", "Plan each transfer using station coordinates and gripper offsets."]
           },
           pi05Points: {
-            zh: [
-              "策略仅接收单腕部 RGB 图像与实时关节/灵巧手反馈，直接输出 25 Hz 连续动作块。",
-              "通过 RTC（Real-Time Chunking）在异步推理期间保持轨迹连续，避免块切换跳变与停顿。"
-            ],
-            en: [
-              "Takes only wrist RGB frames plus arm and hand proprioception to predict 25 Hz continuous action chunks.",
-              "Applies RTC (Real-Time Chunking) across asynchronous inference cycles to avoid pauses and chunk-boundary jumps."
-            ]
+            zh: ["策略根据腕部画面和机械臂、手指的状态预测一段动作。", "RTC 在执行当前动作时准备下一段。"],
+            en: ["The policy predicts a sequence of movements from wrist images and arm and hand feedback.", "RTC prepares the next sequence while the current one runs."]
           }
         }
       },
       {
         id: "task-scope",
-        topic: { zh: "任务范围与完成度", en: "Task Scope & Results" },
-        rua: { zh: "真机四段全通（P1 至 P4 连续搬运）", en: "Real 4/4 stages (P1 to P4 full cycle)" },
-        pi05: { zh: "仿真 3/3 闭环通过，真机打通核心抓起与 RTC", en: "Sim 3/3 closed-loop pass, real RTC & lift" },
+        topic: { zh: "任务完成度", en: "Task completion" },
+        rua: { zh: "真机连续完成 P1–P4", en: "P1–P4 completed on the real robot" },
+        pi05: { zh: "真机与仿真均完成 P1 闭环抓放", en: "Closed-loop P1 completed in the lab and in simulation" },
         detail: {
           overview: {
-            zh: "任务覆盖 AGV 抓取无人机到雕刻位（P1）、AGV 托盘送至传送带（P2）、雕刻位取机装配（P3）、装配位取机回放托盘（P4）。",
-            en: "The full task covers AGV drone to engraver (P1), tray to conveyor (P2), engraver to assembly fixture (P3), and final drone placement onto tray (P4)."
+            zh: "P1 是两条路线共有的任务。机械臂从 AGV 托盘取出无人机，移至雕刻位，松爪后抬升。",
+            en: "Both approaches perform P1. The arm lifts the drone from the AGV tray, places it on the engraving fixture, releases it and withdraws."
           },
           ruaPoints: {
-            zh: [
-              "真机完整跑通 P1 至 P4 四段搬运，现场补齐了 P2 双翼完整掩码过滤与 P3 居中落点标定。",
-              "四段转运期间灵巧手 F1/F3 持续稳定持流，全程零控制器报错。"
-            ],
-            en: [
-              "Completed all four stages on real hardware, including dual-wing tray mask filtering on P2 and centered seating on P3.",
-              "Maintained consistent F1/F3 grasp holding current across all four transfers with zero controller faults."
-            ]
+            zh: ["P2 将托盘送上传送带，P3 把无人机从雕刻位移至装配位，P4 将无人机放回托盘。", "右上方为精简路径的运动学回放，工件随动和节拍用于展示。"],
+            en: ["P2 moves the tray to the conveyor. P3 transfers the drone to the assembly fixture. P4 returns it to the tray.", "The upper-right video is a kinematic replay. Object motion and timing are illustrative."]
           },
           pi05Points: {
-            zh: [
-              "单腕纯仿真模型在 MuJoCo 中连续 3 组随机种子均完成 P1 物理抓放，机器人与环境零穿透。",
-              "零样本迁移至真机跑通 50 Hz 伺服与 100% RTC 实时推理，结合指尖竖升护盾实现真机笔直抓起无人机。"
-            ],
-            en: [
-              "Single-wrist simulation policy passed 3/3 MuJoCo P1 pick-and-place seeds with 0.00 mm robot-environment penetration.",
-              "Zero-shot transfer achieved 50 Hz real-robot servoing with 100% live RTC inference and vertical fingertip lift-off."
-            ]
+            zh: ["真机在单次 P1 中完成离托、转运、放置和撤离。", "右下方回放同一任务的一次独立仿真，保留原动作速度。"],
+            en: ["The physical robot completes pickup, transfer, release and withdrawal in one P1 run.", "The lower-right video shows an independent simulation of the same task at its original speed."]
           }
         }
       },
       {
         id: "realtime",
-        topic: { zh: "实时性与控制平滑度", en: "Real-Time Latency & Smoothness" },
-        rua: { zh: "精简路径减少 6 段 MoveJ，固定等待 -10.6 s", en: "Pruned path cuts 6 MoveJ & 10.6 s dwell" },
-        pi05: { zh: "RTC 推理 P95 164.6 ms，最大跟踪差降 59.8%", en: "RTC P95 164.6 ms, max tracking err -59.8%" },
+        topic: { zh: "实时性与平滑度", en: "Timing and smoothness" },
+        rua: { zh: "精简路径减少 6 次停靠", en: "Six fewer stops on the shorter path" },
+        pi05: { zh: "RTC 衔接连续动作", en: "RTC connects successive movements" },
         detail: {
           overview: {
-            zh: "两条路线分别针对长程节拍耗时与高频端到端控制抖动做了系统级优化。",
-            en: "Each track targets its primary bottleneck: waypoint dwell overhead for Fast-RUA and inference latency plus jitter for π0.5."
+            zh: "下列数据来自路径核对和仿真基准。视频长短还受停留时间和任务范围影响。",
+            en: "These figures come from path checks and simulation benchmarks. Clip lengths also reflect dwell times and task scope."
           },
           ruaPoints: {
-            zh: [
-              "精简路线（Fast-RUA Lite）合并冗余回撤停靠点，MoveJ 由 35 段减至 29 段，保留 P3 竖直 35 mm MoveL。",
-              "非关键空中过渡停稳由 0.5 s 缩至 0.1 s，经 12,003 个正向运动学采样点验证零越限。"
-            ],
-            en: [
-              "Fast-RUA Lite removes redundant retreat stops (35 to 29 MoveJ moves) while keeping the 35 mm vertical MoveL at P3.",
-              "Shortens non-critical aerial dwell from 0.5 s to 0.1 s with zero violations across 12,003 offline FK samples."
-            ]
+            zh: ["经初始位的整段路径由 35 次关节运动精简为 29 次。", "计划固定等待从 18.5 秒降至 7.9 秒，P3 保留竖直下放与回升。"],
+            en: ["The route through the initial pose uses 29 joint moves instead of 35.", "Planned dwell falls from 18.5 to 7.9 seconds. P3 retains the vertical descent and lift."]
           },
           pi05Points: {
-            zh: [
-              "将 5 步去噪与 RTC 引导捕获进静态图加速，单卡 RTX 3090 推理 P95 由 573 ms 降至 164.6 ms（提速 3.5×）。",
-              "闭环最大跟踪误差较旧版降低 59.8%（5.73° 降至 2.31°），叠加高频子步插值与平滑后实机加速度 RMS 降低 73.8%。"
-            ],
-            en: [
-              "Static graph capture accelerates 5-step RTC inference on RTX 3090 from 573 ms to 164.6 ms P95 (3.5× speedup).",
-              "Cuts closed-loop max tracking error by 59.8% (5.73° to 2.31°), while high-rate sub-interpolation and smoothing cut real acceleration RMS by 73.8%."
-            ]
+            zh: ["仿真按 25 Hz 更新动作，每 40 毫秒一拍。", "三次 P1 仿真中，加入 RTC 后最大跟踪误差从基线的 5.731° 降至 2.305°。"],
+            en: ["The simulation applies an action every 40 milliseconds at 25 Hz.", "Across three P1 simulations, peak tracking error fell from 5.731° at baseline to 2.305° with RTC."]
           }
         }
       },
       {
         id: "perception",
-        topic: { zh: "视觉感知与鲁棒性", en: "Perception & Robustness" },
-        rua: { zh: "实时 RGB-D 顶面切片 + 完整双翼筛选", en: "Live RGB-D height slice + tray filtering" },
-        pi05: { zh: "60 fps 单腕 RGB 同步流，单帧处理 1.56 ms", en: "60 fps wrist RGB stream, 1.56 ms latency" },
+        topic: { zh: "视觉感知", en: "Vision" },
+        rua: { zh: "腕部彩色图与深度图", en: "Wrist RGB and depth" },
+        pi05: { zh: "单腕彩色图与关节反馈", en: "Wrist RGB and joint feedback" },
         detail: {
           overview: {
-            zh: "无第三方全景相机，两条路线全部仅依赖固定在机械臂腕部的单颗 Intel RealSense D435i。",
-            en: "Both systems rely solely on a single wrist-mounted Intel RealSense D435i without an external overhead camera."
+            zh: "外部相机记录演示，机器人从腕部相机观察工件。",
+            en: "The external camera records the demonstration. The robot observes the workpiece through its wrist camera."
           },
           ruaPoints: {
-            zh: [
-              "将深度按腕部外参换算至世界竖直高度再做顶面切片，斜视场景 X 轴复算残差由 5.76 mm 降至 1.22 mm。",
-              "针对托盘缺翼误分割新增几何面积与外接框过滤，稳定命中完整托盘轮廓。"
-            ],
-            en: [
-              "Projects depth into world vertical height before slicing, cutting oblique X residual from 5.76 mm to 1.22 mm.",
-              "Adds area and bounding-box filtering for trays to reject partial-wing masks and lock onto the full tray."
-            ]
+            zh: ["依据物体顶面的高度和轮廓定位抓取点。", "取托盘时检查两侧轮廓，排除只识别到一侧的结果。"],
+            en: ["Locate the grasp using the top surface and outline.", "Check both sides of the tray to reject partial detections."]
           },
           pi05Points: {
-            zh: [
-              "升级 60 fps 腕图流并严格校验臂、手、图三路时间戳，长程运行实现零同步拒绝。",
-              "采用多线程分块缩放与后台异步落盘，将单帧处理发布中位耗时由 5.68 ms 压至 1.56 ms，同时无损留存真机训练数据。"
-            ],
-            en: [
-              "Upgraded to a 60 fps wrist stream with strict arm-hand-image timestamp sync and zero sync rejections across continuous runs.",
-              "Tiled multi-threaded resizing and async disk archiving cut median frame publish latency from 5.68 ms to 1.56 ms while saving lossless real-robot episodes."
-            ]
+            zh: ["腕部视频与右下方仿真逐帧同步。", "右上角显示外部机位，右下角保留模型观察到的原始画面。"],
+            en: ["The wrist video follows the lower-right simulation frame by frame.", "The upper inset shows the workcell. The lower inset preserves the original camera view."]
           }
         }
       },
       {
         id: "hardware-safety",
-        topic: { zh: "统一硬件与安全机制", en: "Hardware & Safety Guardrails" },
-        rua: { zh: "双帧到位核验 · 逆正解预检 · 异常不松手", en: "Dual-frame settle · IK preflight · Hold on fault" },
-        pi05: { zh: "关节/步差硬限幅 · 独立双停 · 软底保护", en: "Step/joint clamps · Dual-stop · Soft Z floor" },
+        topic: { zh: "硬件与安全", en: "Hardware and safety" },
+        rua: { zh: "到位复核与关节限位", en: "Position checks and joint limits" },
+        pi05: { zh: "检查动作幅度和跟踪偏差", en: "Step size and tracking checks" },
         detail: {
           overview: {
-            zh: "真机部署建立在统一的软硬件安全护栏之上，确保策略探索或视觉异常时均不会损坏工件与工装。",
-            en: "Real-robot execution enforces shared hardware and software guardrails so policy anomalies or perception glitches never risk hardware damage."
+            zh: "两条路线共用六轴 FR3C 机械臂、三指灵巧手和腕部 D435i 相机。",
+            en: "Both setups use a six-axis FR3C, a three-finger hand and a wrist-mounted D435i."
           },
           ruaPoints: {
-            zh: [
-              "统一平台为 6 轴 FR3C 机械臂、DexHand021 S 三指灵巧手与单腕 D435i 相机。",
-              "每步移动前做离线正逆解与限位预检，异常停机时保持夹持绝不自动松爪。"
-            ],
-            en: [
-              "Unified workcell: 6-DOF FR3C manipulator, DexHand021 S 3-finger hand, and wrist-mounted D435i camera.",
-              "Runs IK/FK and joint-limit preflight checks before motion and never auto-releases the gripper on fault."
-            ]
+            zh: ["运动前检查关节范围，到位后连续核对两帧反馈。", "异常停机时保持夹持，等待人工处理。"],
+            en: ["Check joint limits before motion and confirm arrival on two successive readings.", "On a fault, stop and hold the object for operator review."]
           },
           pi05Points: {
-            zh: [
-              "实时伺服桥接层强制校验单步角增量、跟踪误差、三路时差与空间边界，超限即时双停 HOLD。",
-              "针对工位边缘可达性与落位保护，集成指尖 45 mm 纯竖直离托与雕刻位软地板，全部通过 278 项离线隔离单测。"
-            ],
-            en: [
-              "Live servo bridge enforces per-step delta, tracking error, sensor freshness, and workspace bounds with immediate dual-stop HOLD.",
-              "Integrates a 45 mm vertical fingertip lift-off shield and station soft Z floor, backed by 278 isolated offline tests."
-            ]
+            zh: ["下发动作前检查相机和关节反馈是否及时。", "单步变化或跟踪偏差超限时中止运动。"],
+            en: ["Check that camera and joint data are current before sending an action.", "Stop motion if a joint step or tracking error exceeds its limit."]
           }
         }
       }

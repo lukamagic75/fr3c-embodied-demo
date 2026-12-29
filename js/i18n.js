@@ -3,7 +3,7 @@ export const I18N = {
     meta: {
       title: "FR3C 具身操作演示 | Fast-RUA 与 π0.5 + RTC",
       description:
-        "同一套六轴 FR3C 机械臂与三指灵巧手上的双路线演示：Fast-RUA 视觉装配流水线与 π0.5 + RTC 端到端策略。"
+        "在同一台 FR3C 上，对照 Fast-RUA 四段装配与 π0.5 + RTC 无人机抓放的真机和仿真视频。"
     },
     nav: {
       brand: "FR3C Embodied",
@@ -13,16 +13,17 @@ export const I18N = {
       langLabel: "语言"
     },
     hero: {
-      title: "FR3C 双路线具身操作演示",
-      lead: "同一套六轴机械臂与三指灵巧手，展示 Fast-RUA 四段视觉装配与 π0.5 + RTC 实时控制。"
+      title: "FR3C 真机与仿真对照",
+      lead: "同一任务，左列真机实拍，右列 MuJoCo 仿真。"
     },
     demo: {
       playAria: "播放视频",
-      chaptersBtn: "放大 / 章节"
+      chaptersBtn: "放大 / 章节",
+      wrist: "观看 P1 腕部视角"
     },
     compare: {
-      title: "双路线对比与详情",
-      lead: "点击表格中任意一行，即可展开查看对应的技术细节与实测说明。",
+      title: "两种方案如何完成任务",
+      lead: "点开任一行查看详情。腕部画面收录在「视觉感知」中。",
       expandHint: "展开详情",
       collapseHint: "收起详情",
       detailHeadingA: "Fast-RUA",
@@ -44,7 +45,7 @@ export const I18N = {
     meta: {
       title: "FR3C Embodied Manipulation Demos | Fast-RUA & π0.5 + RTC",
       description:
-        "Dual-track manipulation demos on one 6-DOF FR3C arm and 3-finger hand: Fast-RUA visual assembly and π0.5 + RTC end-to-end control."
+        "Compare real and simulated Fast-RUA assembly and π0.5 + RTC drone transfers on the FR3C."
     },
     nav: {
       brand: "FR3C Embodied",
@@ -54,16 +55,17 @@ export const I18N = {
       langLabel: "Language"
     },
     hero: {
-      title: "Dual-Track Embodied Manipulation on FR3C",
-      lead: "One 6-DOF arm and 3-finger hand showcasing the Fast-RUA four-stage visual pipeline alongside π0.5 + RTC real-time control."
+      title: "FR3C in the lab and in simulation",
+      lead: "Each row pairs the real robot on the left with the same task in MuJoCo on the right."
     },
     demo: {
       playAria: "Play video",
-      chaptersBtn: "Expand / Chapters"
+      chaptersBtn: "Expand / Chapters",
+      wrist: "Watch the P1 wrist view"
     },
     compare: {
-      title: "Method Comparison & Details",
-      lead: "Click any row in the table to expand detailed technical notes and measured results.",
+      title: "How the two approaches work",
+      lead: "Expand a row for details. The wrist video is under Vision.",
       expandHint: "Details",
       collapseHint: "Hide",
       detailHeadingA: "Fast-RUA",

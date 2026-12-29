@@ -4,11 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FR3C 具身操作演示 | Fast-RUA 与 π0.5 + RTC</title>
-  <meta name="description" id="meta-description" content="同一套六轴 FR3C 机械臂与三指灵巧手上的双路线具身操作演示：Fast-RUA 四段视觉装配与 π0.5 + RTC 端到端策略。">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles/site.css">
+  <meta name="description" id="meta-description" content="在同一台 FR3C 上，对照 Fast-RUA 四段装配与 π0.5 + RTC 无人机抓放的真机和仿真视频。">
+  <link rel="preload" as="image" href="assets/images/rua-field.jpg" fetchpriority="high">
+  <link rel="preload" as="image" href="assets/images/rua-kinematic.jpg" fetchpriority="high">
+  <link rel="preload" as="image" href="assets/images/pi05-real-demo.jpg" fetchpriority="high">
+  <link rel="preload" as="image" href="assets/images/pi05-rtc.jpg" fetchpriority="high">
+  <link rel="stylesheet" href="styles/site.css?v=p1-rtc-1">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -35,7 +36,7 @@
   </header>
 
   <main id="main">
-    <section id="top" class="hero">
+    <section id="top" class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
         <h1 class="hero-title" id="hero-title"></h1>
         <p class="hero-lead" id="hero-lead"></p>
@@ -88,6 +89,7 @@
           <span class="lightbox-control-label" id="lightbox-speed-label"></span>
           <div class="segmented segmented--compact" id="lightbox-speeds" role="group" aria-label="Playback speed">
             <button type="button" class="segmented-btn is-active" data-rate="1" aria-pressed="true">1×</button>
+            <button type="button" class="segmented-btn" data-rate="1.5" aria-pressed="false">1.5×</button>
             <button type="button" class="segmented-btn" data-rate="2" aria-pressed="false">2×</button>
             <button type="button" class="segmented-btn" data-rate="4" aria-pressed="false">4×</button>
           </div>
@@ -102,6 +104,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=p1-rtc-1"></script>
 </body>
 </html>
