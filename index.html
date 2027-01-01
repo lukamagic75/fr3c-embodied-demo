@@ -9,7 +9,7 @@
   <link rel="preload" as="image" href="assets/images/rua-kinematic.jpg" fetchpriority="high">
   <link rel="preload" as="image" href="assets/images/pi05-real-demo.jpg" fetchpriority="high">
   <link rel="preload" as="image" href="assets/images/pi05-rtc.jpg" fetchpriority="high">
-  <link rel="stylesheet" href="styles/site.css?v=p1-rtc-1">
+  <link rel="stylesheet" href="styles/site.css?v=p1-rtc-4">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -23,8 +23,8 @@
 
       <div class="nav-right">
         <nav class="nav-links" id="nav-links" aria-label="Primary navigation">
-          <a class="nav-link is-active" href="#top" data-section="top" id="nav-demos">演示</a>
-          <a class="nav-link" href="#compare" data-section="compare" id="nav-compare">方案对比</a>
+          <a class="nav-link is-active" href="#top" data-section="top" id="nav-demos">真机与仿真</a>
+          <a class="nav-link" href="#sim" data-section="sim" id="nav-sim">更多仿真</a>
         </nav>
 
         <div class="segmented segmented--nav" id="lang-switch" role="group" aria-label="Language switch">
@@ -43,20 +43,22 @@
       </div>
 
       <div class="hero-stage-shell">
+        <ol class="stage-strip" id="stage-strip" aria-label="Production stages P1 to P4"></ol>
+
         <div class="hero-stage">
           <div class="demo-grid" id="demo-grid"></div>
         </div>
       </div>
     </section>
 
-    <section id="compare" class="section">
+    <section id="sim" class="section section--sim" aria-labelledby="sim-title">
       <div class="container">
-        <div class="section-head">
-          <h2 class="section-title" id="compare-title"></h2>
-          <p class="section-lead" id="compare-lead"></p>
+        <div class="section-head section-head--compact">
+          <h2 class="section-title" id="sim-title"></h2>
+          <p class="section-lead" id="sim-lead"></p>
         </div>
 
-        <div class="table-wrap" id="compare-table-wrap"></div>
+        <div class="sim-grid" id="sim-grid"></div>
       </div>
     </section>
   </main>
@@ -104,6 +106,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="js/app.js?v=p1-rtc-1"></script>
+  <script type="module" src="js/app.js?v=p1-rtc-4"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
-import { I18N } from './i18n.js?v=p1-rtc-1';
-import { SITE_DATA } from './data.js?v=p1-rtc-1';
+import { I18N } from './i18n.js?v=p1-rtc-4';
+import { SITE_DATA } from './data.js?v=p1-rtc-4';
 
 const STORAGE_LANG_KEY = 'fr3c_demo_lang';
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -7,7 +7,6 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const state = {
   lang: 'zh',
   playingId: null,
-  expandedRowId: null,
   lightboxItem: null,
   playbackRate: 1,
 };
@@ -18,17 +17,18 @@ const dom = {
   navBrandSub: document.getElementById('nav-brand-sub'),
   navLinks: Array.from(document.querySelectorAll('#nav-links .nav-link')),
   navDemos: document.getElementById('nav-demos'),
-  navCompare: document.getElementById('nav-compare'),
+  navSim: document.getElementById('nav-sim'),
   langSwitch: document.getElementById('lang-switch'),
   metaDescription: document.getElementById('meta-description'),
 
   heroTitle: document.getElementById('hero-title'),
   heroLead: document.getElementById('hero-lead'),
+  stageStrip: document.getElementById('stage-strip'),
   demoGrid: document.getElementById('demo-grid'),
 
-  compareTitle: document.getElementById('compare-title'),
-  compareLead: document.getElementById('compare-lead'),
-  compareTableWrap: document.getElementById('compare-table-wrap'),
+  simTitle: document.getElementById('sim-title'),
+  simLead: document.getElementById('sim-lead'),
+  simGrid: document.getElementById('sim-grid'),
 
   footerSummary: document.getElementById('footer-summary'),
   footerTop: document.getElementById('footer-top'),
@@ -118,29 +118,12 @@ function createPlayIcon(size = 18) {
   return svg;
 }
 
-function createChevronIcon() {
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('width', '14');
-  svg.setAttribute('height', '14');
-  svg.setAttribute('viewBox', '0 0 16 16');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('class', 'chevron-icon');
-  svg.setAttribute('aria-hidden', 'true');
-  const path = document.createElementNS(SVG_NS, 'path');
-  path.setAttribute('d', 'M4.25 6.25L8 10L11.75 6.25');
-  path.setAttribute('stroke', 'currentColor');
-  path.setAttribute('stroke-width', '1.75');
-  path.setAttribute('stroke-linecap', 'round');
-  path.setAttribute('stroke-linejoin', 'round');
-  svg.appendChild(path);
-  return svg;
-}
-
 function renderChrome() {
   const dict = getDict();
   const meta = dict.meta || {};
   const nav = dict.nav || {};
   const hero = dict.hero || {};
+  const simSection = dict.simSection || {};
   const footer = dict.footer || {};
 
   if (meta.title) document.title = meta.title;
@@ -150,8 +133,10 @@ function renderChrome() {
 
   dom.navBrand.textContent = nav.brand || 'FR3C Embodied';
   dom.navBrandSub.textContent = nav.brandSub || '';
-  dom.navDemos.textContent = nav.demos || (state.lang === 'zh' ? '演示视频' : 'Demos');
-  dom.navCompare.textContent = nav.compare || (state.lang === 'zh' ? '方案对比' : 'Comparison');
+  dom.navDemos.textContent = nav.demos || (state.lang === 'zh' ? '真机与仿真' : 'Real vs. Sim');
+  if (dom.navSim) {
+    dom.navSim.textContent = nav.sim || (state.lang === 'zh' ? '更多仿真' : 'More Simulation');
+  }
   if (nav.langLabel) dom.langSwitch.setAttribute('aria-label', nav.langLabel);
 
   for (const btn of dom.langSwitch.querySelectorAll('.segmented-btn')) {
@@ -162,9 +147,46 @@ function renderChrome() {
 
   dom.heroTitle.textContent = hero.title || '';
   dom.heroLead.textContent = hero.lead || '';
+  if (dom.stageStrip && dict.stageStripLabel) {
+    dom.stageStrip.setAttribute('aria-label', dict.stageStripLabel);
+  }
+
+  if (dom.simTitle) dom.simTitle.textContent = simSection.title || '';
+  if (dom.simLead) dom.simLead.textContent = simSection.lead || '';
 
   dom.footerSummary.textContent = footer.summary || '';
   dom.footerTop.textContent = footer.backTop || (state.lang === 'zh' ? '回到顶部 ↑' : 'Back to top ↑');
+}
+
+function renderStageStrip() {
+  if (!dom.stageStrip) return;
+  const stages = Array.isArray(SITE_DATA?.stages) ? SITE_DATA.stages : [];
+  const frag = document.createDocumentFragment();
+  for (const stage of stages) {
+    const li = document.createElement('li');
+    li.className = stage.shared ? 'stage-item stage-item--shared' : 'stage-item';
+
+    const head = document.createElement('div');
+    head.className = 'stage-item-head';
+
+    const code = document.createElement('span');
+    code.className = 'stage-code';
+    code.textContent = stage.code;
+
+    const title = document.createElement('span');
+    title.className = 'stage-title';
+    title.textContent = pick(stage.title);
+
+    head.append(code, title);
+
+    const desc = document.createElement('p');
+    desc.className = 'stage-desc';
+    desc.textContent = pick(stage.summary);
+
+    li.append(head, desc);
+    frag.appendChild(li);
+  }
+  dom.stageStrip.replaceChildren(frag);
 }
 
 // Keep one media element across the grid and the dialog, including native play controls.
@@ -288,9 +310,64 @@ function buildPosterTrigger(demo, mediaWrap) {
   return btn;
 }
 
+/** @param {object} demo @param {HTMLElement} container @param {boolean} firstRender @param {boolean} eager @returns {void} */
+function upsertDemoCard(demo, container, firstRender, eager = true) {
+  const dict = getDict();
+  const isCobalt = demo.accent === 'cobalt';
+  let card = cardFor(demo.id);
+  if (firstRender) {
+    card = document.createElement('article');
+    card.id = 'demo-' + demo.id;
+    card.className = 'demo-card';
+    const mediaWrap = document.createElement('div');
+    mediaWrap.className = 'demo-media-wrap';
+    const trigger = buildPosterTrigger(demo, mediaWrap);
+    if (!eager) {
+      const img = trigger.querySelector('img');
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.removeAttribute('fetchpriority');
+    }
+    mediaWrap.appendChild(trigger);
+
+    const body = document.createElement('div');
+    body.className = 'demo-body';
+    const topRow = document.createElement('div');
+    topRow.className = 'demo-top-row';
+    const label = document.createElement('h3');
+    label.className = isCobalt ? 'demo-model demo-model--cobalt' : 'demo-model';
+    const expand = document.createElement('button');
+    expand.type = 'button';
+    expand.className = isCobalt ? 'demo-expand-btn demo-expand-btn--cobalt' : 'demo-expand-btn';
+    expand.setAttribute('aria-haspopup', 'dialog');
+    expand.addEventListener('click', () => openLightbox(demo));
+    topRow.append(label, expand);
+
+    const summary = document.createElement('p');
+    summary.className = 'demo-summary';
+    const speeds = dom.lightboxSpeeds.cloneNode(true);
+    speeds.removeAttribute('id');
+    speeds.classList.add('inline-speeds');
+    speeds.hidden = true;
+    speeds.addEventListener('click', selectRate);
+    body.append(topRow, summary, speeds);
+    card.append(mediaWrap, body);
+    container.appendChild(card);
+  }
+  const name = pick(demo.modelLabel);
+  card.querySelector('.demo-model').textContent = name;
+  card.querySelector('.demo-summary').textContent = pick(demo.summary);
+  const expand = card.querySelector('.demo-expand-btn');
+  expand.textContent = dict.demo.chaptersBtn;
+  expand.setAttribute('aria-label', dict.demo.chaptersBtn + ' · ' + name);
+  card.querySelector('.inline-speeds').setAttribute('aria-label', dict.player.speed);
+  card.querySelector('.poster-trigger').setAttribute('aria-label', dict.demo.playAria + ' · ' + name);
+  card.querySelector('img').alt = name + ' · ' + pick(demo.title);
+  card.querySelector('video')?.setAttribute('aria-label', name);
+}
+
 /** @returns {void} */
 function renderDemos() {
-  const dict = getDict();
   const firstRender = !dom.demoGrid.childElementCount;
   for (const [index, demo] of SITE_DATA.demos.entries()) {
     const isCobalt = demo.accent === 'cobalt';
@@ -307,200 +384,18 @@ function renderDemos() {
       }
       heading.lastElementChild.textContent = pick(demo.title);
     }
-    let card = cardFor(demo.id);
-    if (firstRender) {
-      card = document.createElement('article');
-      card.id = 'demo-' + demo.id;
-      card.className = 'demo-card';
-      const mediaWrap = document.createElement('div');
-      mediaWrap.className = 'demo-media-wrap';
-      mediaWrap.appendChild(buildPosterTrigger(demo, mediaWrap));
-
-      const body = document.createElement('div');
-      body.className = 'demo-body';
-      const topRow = document.createElement('div');
-      topRow.className = 'demo-top-row';
-      const label = document.createElement('h3');
-      label.className = isCobalt ? 'demo-model demo-model--cobalt' : 'demo-model';
-      const expand = document.createElement('button');
-      expand.type = 'button';
-      expand.className = isCobalt ? 'demo-expand-btn demo-expand-btn--cobalt' : 'demo-expand-btn';
-      expand.setAttribute('aria-haspopup', 'dialog');
-      expand.addEventListener('click', () => openLightbox(demo));
-      topRow.append(label, expand);
-
-      const summary = document.createElement('p');
-      summary.className = 'demo-summary';
-      const speeds = dom.lightboxSpeeds.cloneNode(true);
-      speeds.removeAttribute('id');
-      speeds.classList.add('inline-speeds');
-      speeds.hidden = true;
-      speeds.addEventListener('click', selectRate);
-      body.append(topRow, summary, speeds);
-      card.append(mediaWrap, body);
-      dom.demoGrid.appendChild(card);
-    }
-    const name = pick(demo.modelLabel);
-    card.querySelector('.demo-model').textContent = name;
-    card.querySelector('.demo-summary').textContent = pick(demo.summary);
-    const expand = card.querySelector('.demo-expand-btn');
-    expand.textContent = dict.demo.chaptersBtn;
-    expand.setAttribute('aria-label', dict.demo.chaptersBtn + ' · ' + name);
-    card.querySelector('.inline-speeds').setAttribute('aria-label', dict.player.speed);
-    card.querySelector('.poster-trigger').setAttribute('aria-label', dict.demo.playAria + ' · ' + name);
-    card.querySelector('img').alt = name + ' · ' + pick(demo.title);
-    card.querySelector('video')?.setAttribute('aria-label', name);
+    upsertDemoCard(demo, dom.demoGrid, firstRender, true);
   }
 }
-function renderCompareTable() {
-  const dict = getDict();
-  const cDict = dict.compare || {};
-  const cmp = SITE_DATA?.comparison || {};
-  const headers = Array.isArray(cmp.headers) ? cmp.headers : [];
-  const rows = Array.isArray(cmp.rows) ? cmp.rows : [];
 
-  dom.compareTitle.textContent = cDict.title || '';
-  dom.compareLead.textContent = cDict.lead || '';
-
-  const table = document.createElement('table');
-  table.className = 'data-table compare-table';
-
-  const thead = document.createElement('thead');
-  const headTr = document.createElement('tr');
-  headers.forEach((h, idx) => {
-    const th = document.createElement('th');
-    th.scope = 'col';
-    if (idx === headers.length - 1) th.className = 'col-action';
-    th.textContent = pick(h);
-    headTr.appendChild(th);
-  });
-  thead.appendChild(headTr);
-  table.appendChild(thead);
-
-  const tbody = document.createElement('tbody');
-  const expandLabel = cDict.expandHint || (state.lang === 'zh' ? '展开详情' : 'Details');
-  const collapseLabel = cDict.collapseHint || (state.lang === 'zh' ? '收起详情' : 'Hide');
-  const headA = cDict.detailHeadingA || 'Fast-RUA';
-  const headB = cDict.detailHeadingB || 'π0.5 + RTC';
-
-  for (const row of rows) {
-    const isExpanded = state.expandedRowId === row.id;
-
-    const tr = document.createElement('tr');
-    tr.className = isExpanded ? 'compare-row is-expanded' : 'compare-row';
-    tr.id = 'compare-' + row.id;
-    tr.setAttribute('tabindex', '0');
-    tr.setAttribute('aria-expanded', String(isExpanded));
-
-    const toggleRow = () => {
-      state.expandedRowId = state.expandedRowId === row.id ? null : row.id;
-      renderCompareTable();
-      document.getElementById('compare-' + row.id).focus({ preventScroll: true });
-    };
-
-    tr.addEventListener('click', toggleRow);
-    tr.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        toggleRow();
-      }
-    });
-
-    const tdTopic = document.createElement('td');
-    tdTopic.className = 'col-topic';
-    tdTopic.textContent = pick(row.topic);
-
-    const tdRua = document.createElement('td');
-    tdRua.className = 'col-rua';
-    tdRua.dataset.label = headA;
-    tdRua.textContent = pick(row.rua);
-
-    const tdPi05 = document.createElement('td');
-    tdPi05.className = 'col-pi05';
-    tdPi05.dataset.label = headB;
-    tdPi05.textContent = pick(row.pi05);
-
-    const tdAction = document.createElement('td');
-    tdAction.className = 'col-action';
-    const actionBtn = document.createElement('span');
-    actionBtn.className = 'row-toggle';
-    const labelSpan = document.createElement('span');
-    labelSpan.textContent = isExpanded ? collapseLabel : expandLabel;
-    actionBtn.append(labelSpan, createChevronIcon());
-    tdAction.appendChild(actionBtn);
-
-    tr.append(tdTopic, tdRua, tdPi05, tdAction);
-    tbody.appendChild(tr);
-
-    if (isExpanded && row.detail) {
-      const detailTr = document.createElement('tr');
-      detailTr.className = 'compare-detail-row';
-
-      const detailTd = document.createElement('td');
-      detailTd.colSpan = headers.length || 4;
-
-      const panel = document.createElement('div');
-      panel.className = 'detail-panel';
-
-      const overview = document.createElement('p');
-      overview.className = 'detail-overview';
-      overview.textContent = pick(row.detail.overview);
-      panel.appendChild(overview);
-
-      const cols = document.createElement('div');
-      cols.className = 'detail-columns';
-
-      const makeCol = (heading, points, modifier) => {
-        const box = document.createElement('div');
-        box.className = `detail-col ${modifier}`;
-
-        const h = document.createElement('p');
-        h.className = 'detail-col-title';
-        h.textContent = heading;
-        box.appendChild(h);
-
-        const ul = document.createElement('ul');
-        ul.className = 'detail-list';
-        const items = pick(points, []);
-        if (Array.isArray(items)) {
-          for (const pt of items) {
-            const li = document.createElement('li');
-            li.textContent = pt;
-            ul.appendChild(li);
-          }
-        }
-        box.appendChild(ul);
-        return box;
-      };
-
-      cols.append(
-        makeCol(headA, row.detail.ruaPoints, 'detail-col--teal'),
-        makeCol(headB, row.detail.pi05Points, 'detail-col--cobalt')
-      );
-
-      if (row.id === 'perception') {
-        const wrist = document.createElement('button');
-        wrist.type = 'button';
-        wrist.className = 'wrist-open';
-        wrist.setAttribute('aria-haspopup', 'dialog');
-        wrist.append(createPlayIcon(14), dict.demo.wrist);
-        wrist.addEventListener('click', () => openLightbox(SITE_DATA.wrist));
-        cols.lastElementChild.appendChild(wrist);
-      }
-      panel.appendChild(cols);
-      detailTd.appendChild(panel);
-      detailTr.appendChild(detailTd);
-      tbody.appendChild(detailTr);
-    }
+/** @returns {void} */
+function renderSimGallery() {
+  if (!dom.simGrid) return;
+  const items = Array.isArray(SITE_DATA?.simGallery) ? SITE_DATA.simGallery : [];
+  const firstRender = !dom.simGrid.childElementCount;
+  for (const item of items) {
+    upsertDemoCard(item, dom.simGrid, firstRender, false);
   }
-
-  table.appendChild(tbody);
-
-  const scrollBox = document.createElement('div');
-  scrollBox.className = 'table-scroll';
-  scrollBox.appendChild(table);
-
-  dom.compareTableWrap.replaceChildren(scrollBox);
 }
 
 /** @param {MouseEvent} event @returns {void} */
@@ -619,17 +514,18 @@ function closeLightbox() {
 
 function renderAll() {
   renderChrome();
+  renderStageStrip();
   renderDemos();
-  renderCompareTable();
+  renderSimGallery();
 }
 
 function setupInteractions() {
   const onScroll = () => {
     dom.nav.classList.toggle('is-scrolled', window.scrollY > 8);
-    const compareEl = document.getElementById('compare');
-    if (!compareEl) return;
-    const compareTop = compareEl.getBoundingClientRect().top;
-    const activeId = compareTop <= 140 ? 'compare' : 'top';
+    const simEl = document.getElementById('sim');
+    if (!simEl) return;
+    const simTop = simEl.getBoundingClientRect().top;
+    const activeId = simTop <= 140 ? 'sim' : 'top';
     for (const link of dom.navLinks) {
       link.classList.toggle('is-active', link.dataset.section === activeId);
     }
